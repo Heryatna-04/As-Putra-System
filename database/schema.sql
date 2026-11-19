@@ -184,6 +184,54 @@ EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
 
+-- Policies: Akses tabel bookings (Publik insert/track, Authenticated kelola)
+DO $$ BEGIN
+    CREATE POLICY "Public can insert bookings" 
+    ON bookings FOR INSERT 
+    TO anon, authenticated 
+    WITH CHECK (true);
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+    CREATE POLICY "Public can read bookings" 
+    ON bookings FOR SELECT 
+    TO anon, authenticated 
+    USING (true);
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+    CREATE POLICY "Public can update bookings" 
+    ON bookings FOR UPDATE 
+    TO anon, authenticated 
+    USING (true) 
+    WITH CHECK (true);
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+    CREATE POLICY "Public can delete bookings" 
+    ON bookings FOR DELETE 
+    TO anon, authenticated 
+    USING (true);
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
+DO $$ BEGIN
+    CREATE POLICY "Authenticated users full access to bookings" 
+    ON bookings FOR ALL 
+    TO authenticated 
+    USING (true) 
+    WITH CHECK (true);
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
 -- 11. STORAGE BUCKET CONFIGURATION
 INSERT INTO storage.buckets (id, name, public) 
 VALUES ('spare-parts', 'spare-parts', true)

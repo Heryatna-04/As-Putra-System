@@ -457,10 +457,14 @@ export class BookingService {
       .update(updatePayload)
       .eq('id', id)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) {
       throw new Error(`Gagal memperbarui status booking: ${error.message}`);
+    }
+
+    if (!data) {
+      throw new Error('Data booking gagal diperbarui atau tidak ditemukan');
     }
 
     // 2. If status was changed to CANCELLED from non-cancelled status, restore stock automatically

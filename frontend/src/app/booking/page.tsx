@@ -243,27 +243,75 @@ const HONDA_MOTOR_GROUPS = [
   },
 ];
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 const INPUT_CLASS =
   "w-full rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-base text-zinc-900 placeholder:text-zinc-400 focus:border-[#E4002B] focus:outline-none focus:ring-2 focus:ring-[#E4002B]/25";
+
+/** Helper format date YYYY-MM-DD in Western Indonesia Time (WIB / UTC+7) */
+function getTodayWIB(): string {
+  try {
+    const formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    return formatter.format(new Date());
+  } catch {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+}
+
+/** Helper get date string for N days ahead in WIB (YYYY-MM-DD) */
+function getDateAheadWIB(daysAhead: number): string {
+  try {
+    const d = new Date();
+    d.setDate(d.getDate() + daysAhead);
+    const formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    return formatter.format(d);
+  } catch {
+    const d = new Date();
+    d.setDate(d.getDate() + daysAhead);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+}
+
+/** Helper get current hour in WIB (0-23) */
+function getCurrentHourWIB(): number {
+  try {
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      hour12: false,
+    });
+    return parseInt(formatter.format(new Date()), 10);
+  } catch {
+    return new Date().getHours();
+  }
+}
 
 /** Helper to get available time slots for a specific date string (YYYY-MM-DD) */
 function getAvailableTimeSlots(dateStr: string): { slot: string; disabled: boolean }[] {
   if (!dateStr) return ALL_SLOTS.map((slot) => ({ slot, disabled: false }));
 
+  // Robust parsing: use noon UTC to prevent timezone rollover
   const [y, m, d] = dateStr.split("-").map(Number);
-  const selectedDate = new Date(y, m - 1, d);
-  const isSunday = selectedDate.getDay() === 0;
+  const checkDate = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  const isSunday = checkDate.getUTCDay() === 0;
 
-  // Sunday max is 14:00 (08:00 to 14:00)
+  // Sunday operational hours: 08:00 - 14:00. Mon-Sat: 08:00 - 15:00
   const slotsForDay = isSunday ? ALL_SLOTS.filter((s) => s <= "14:00") : ALL_SLOTS;
 
-  const now = new Date();
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const todayStr = getTodayWIB();
   const isToday = dateStr === todayStr;
-
-  const currentHour = now.getHours();
+  const currentHour = getCurrentHourWIB();
 
   return slotsForDay.map((slot) => {
     const slotHour = parseInt(slot.split(":")[0], 10);
@@ -463,12 +511,21 @@ function BookingContent() {
       ? KPB_STANDARD_PACKAGES
       : KPB_PREMIUM_PACKAGES;
 
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const today = getTodayWIB();
+  const tomorrow = getDateAheadWIB(1);
+  const dayAfterTomorrow = getDateAheadWIB(2);
+  const maxDate = getDateAheadWIB(30);
+  const currentHourWIB = getCurrentHourWIB();
   const selectedService = formData.jenis_servis[0];
 
   const availableSlots = getAvailableTimeSlots(formData.tanggal_booking);
   const sparePartSlots = getAvailableTimeSlots(sparePartForm.tanggal_booking);
+
+  const isEmailValid = formData.email.trim().length > 0 && EMAIL_REGEX.test(formData.email.trim());
+  const showEmailError = formData.email.trim().length > 0 && !isEmailValid;
+
+  const isSparePartEmailValid = sparePartForm.email.trim().length > 0 && EMAIL_REGEX.test(sparePartForm.email.trim());
+  const showSparePartEmailError = sparePartForm.email.trim().length > 0 && !isSparePartEmailValid;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -1128,16 +1185,77 @@ function BookingContent() {
                   <Step n={3} title="Jadwal Kedatangan / Pengambilan">
                     <div className="space-y-4">
                       <Field id="sp_tanggal" label="Tanggal Kedatangan / Pengambilan" hint="Pilih tanggal kunjungan ke AHASS (Senin s.d Minggu)">
-                        <input
-                          type="date"
-                          id="sp_tanggal"
-                          name="tanggal_booking"
-                          min={today}
-                          value={sparePartForm.tanggal_booking}
-                          onChange={handleSparePartChange}
-                          required
-                          className={INPUT_CLASS}
-                        />
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs text-zinc-500 font-medium">Pilihan cepat:</span>
+                            <button
+                              type="button"
+                              disabled={currentHourWIB >= 15}
+                              onClick={() => {
+                                const validSlots = getAvailableTimeSlots(today);
+                                const firstAvailable = validSlots.find((s) => !s.disabled)?.slot || "";
+                                setSparePartForm((prev) => ({ ...prev, tanggal_booking: today, jam_booking: firstAvailable }));
+                              }}
+                              className={`px-3 py-1 text-xs rounded-full border transition-all ${
+                                sparePartForm.tanggal_booking === today
+                                  ? "border-[#E4002B] bg-red-50 text-[#E4002B] font-bold ring-1 ring-[#E4002B]"
+                                  : currentHourWIB >= 15
+                                  ? "border-zinc-200 bg-zinc-100 text-zinc-400 cursor-not-allowed line-through"
+                                  : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                              }`}
+                            >
+                              Hari Ini {currentHourWIB >= 15 && "(Tutup)"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const validSlots = getAvailableTimeSlots(tomorrow);
+                                const firstAvailable = validSlots.find((s) => !s.disabled)?.slot || "";
+                                setSparePartForm((prev) => ({ ...prev, tanggal_booking: tomorrow, jam_booking: firstAvailable }));
+                              }}
+                              className={`px-3 py-1 text-xs rounded-full border transition-all ${
+                                sparePartForm.tanggal_booking === tomorrow
+                                  ? "border-[#E4002B] bg-red-50 text-[#E4002B] font-bold ring-1 ring-[#E4002B]"
+                                  : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                              }`}
+                            >
+                              Besok
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const validSlots = getAvailableTimeSlots(dayAfterTomorrow);
+                                const firstAvailable = validSlots.find((s) => !s.disabled)?.slot || "";
+                                setSparePartForm((prev) => ({ ...prev, tanggal_booking: dayAfterTomorrow, jam_booking: firstAvailable }));
+                              }}
+                              className={`px-3 py-1 text-xs rounded-full border transition-all ${
+                                sparePartForm.tanggal_booking === dayAfterTomorrow
+                                  ? "border-[#E4002B] bg-red-50 text-[#E4002B] font-bold ring-1 ring-[#E4002B]"
+                                  : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                              }`}
+                            >
+                              Lusa
+                            </button>
+                          </div>
+
+                          <input
+                            type="date"
+                            id="sp_tanggal"
+                            name="tanggal_booking"
+                            min={today}
+                            max={maxDate}
+                            value={sparePartForm.tanggal_booking}
+                            onChange={handleSparePartChange}
+                            required
+                            className={`${INPUT_CLASS} sm:max-w-xs`}
+                          />
+
+                          {sparePartForm.tanggal_booking === today && sparePartSlots.every((s) => s.disabled) && (
+                            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                              ⚠️ <strong>Jam operasional hari ini sudah tutup / terlewat.</strong> Silakan pilih tanggal <strong>Besok ({formatDate(tomorrow)})</strong> atau hari berikutnya.
+                            </div>
+                          )}
+                        </div>
                       </Field>
 
                       <div>
@@ -1199,7 +1317,11 @@ function BookingContent() {
                         />
                       </Field>
 
-                      <Field id="sp_email" label="Alamat Email / Gmail" hint="Tiket bukti pemesanan dikirim ke email ini">
+                      <Field
+                        id="sp_email"
+                        label="Alamat Email / Gmail (Wajib Diisi)"
+                        hint="Bukti tiket pemesanan resmi akan otomatis dikirim ke email ini"
+                      >
                         <input
                           type="email"
                           id="sp_email"
@@ -1208,8 +1330,24 @@ function BookingContent() {
                           onChange={handleSparePartChange}
                           placeholder="nama@gmail.com"
                           required
-                          className={INPUT_CLASS}
+                          className={`${INPUT_CLASS} ${
+                            showSparePartEmailError
+                              ? "border-red-500 focus:border-red-500 focus:ring-red-500/25 bg-red-50/10"
+                              : isSparePartEmailValid
+                              ? "border-emerald-500 focus:border-emerald-500 focus:ring-emerald-500/25"
+                              : ""
+                          }`}
                         />
+                        {showSparePartEmailError && (
+                          <p className="mt-1.5 text-xs font-semibold text-red-600">
+                            ⚠️ Format email tidak valid. Masukkan alamat email lengkap (contoh: budi@gmail.com).
+                          </p>
+                        )}
+                        {isSparePartEmailValid && (
+                          <p className="mt-1 text-xs font-medium text-emerald-600 flex items-center gap-1">
+                            ✓ Format email valid
+                          </p>
+                        )}
                       </Field>
 
                       <Field id="sp_motor" label="Tipe Motor Honda (Opsional)" hint="Membantu kami memastikan part 100% cocok">
@@ -1661,17 +1799,78 @@ function BookingContent() {
                 </Step>
 
                 <Step n={2} title="Pilih jadwal">
-                  <Field id="tanggal_booking" label="Tanggal" hint="Senin-Sabtu (08:00 - 15:00), Minggu (08:00 - 14:00)">
-                    <input
-                      id="tanggal_booking"
-                      type="date"
-                      name="tanggal_booking"
-                      required
-                      min={today}
-                      value={formData.tanggal_booking}
-                      onChange={handleChange}
-                      className={`${INPUT_CLASS} sm:max-w-xs`}
-                    />
+                  <Field id="tanggal_booking" label="Tanggal Servis" hint="Senin-Sabtu (08:00 - 15:00), Minggu (08:00 - 14:00)">
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs text-zinc-500 font-medium">Pilihan cepat:</span>
+                        <button
+                          type="button"
+                          disabled={currentHourWIB >= 15}
+                          onClick={() => {
+                            const validSlots = getAvailableTimeSlots(today);
+                            const firstAvailable = validSlots.find((s) => !s.disabled)?.slot || "";
+                            setFormData((prev) => ({ ...prev, tanggal_booking: today, jam_booking: firstAvailable }));
+                          }}
+                          className={`px-3 py-1 text-xs rounded-full border transition-all ${
+                            formData.tanggal_booking === today
+                              ? "border-[#E4002B] bg-red-50 text-[#E4002B] font-bold ring-1 ring-[#E4002B]"
+                              : currentHourWIB >= 15
+                              ? "border-zinc-200 bg-zinc-100 text-zinc-400 cursor-not-allowed line-through"
+                              : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                          }`}
+                        >
+                          Hari Ini {currentHourWIB >= 15 && "(Tutup)"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const validSlots = getAvailableTimeSlots(tomorrow);
+                            const firstAvailable = validSlots.find((s) => !s.disabled)?.slot || "";
+                            setFormData((prev) => ({ ...prev, tanggal_booking: tomorrow, jam_booking: firstAvailable }));
+                          }}
+                          className={`px-3 py-1 text-xs rounded-full border transition-all ${
+                            formData.tanggal_booking === tomorrow
+                              ? "border-[#E4002B] bg-red-50 text-[#E4002B] font-bold ring-1 ring-[#E4002B]"
+                              : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                          }`}
+                        >
+                          Besok
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const validSlots = getAvailableTimeSlots(dayAfterTomorrow);
+                            const firstAvailable = validSlots.find((s) => !s.disabled)?.slot || "";
+                            setFormData((prev) => ({ ...prev, tanggal_booking: dayAfterTomorrow, jam_booking: firstAvailable }));
+                          }}
+                          className={`px-3 py-1 text-xs rounded-full border transition-all ${
+                            formData.tanggal_booking === dayAfterTomorrow
+                              ? "border-[#E4002B] bg-red-50 text-[#E4002B] font-bold ring-1 ring-[#E4002B]"
+                              : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                          }`}
+                        >
+                          Lusa
+                        </button>
+                      </div>
+
+                      <input
+                        id="tanggal_booking"
+                        type="date"
+                        name="tanggal_booking"
+                        required
+                        min={today}
+                        max={maxDate}
+                        value={formData.tanggal_booking}
+                        onChange={handleChange}
+                        className={`${INPUT_CLASS} sm:max-w-xs`}
+                      />
+
+                      {formData.tanggal_booking === today && availableSlots.every((s) => s.disabled) && (
+                        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                          ⚠️ <strong>Bengkel sudah tutup / jam servis hari ini telah lewat.</strong> Silakan pilih tanggal <strong>Besok ({formatDate(tomorrow)})</strong> atau hari berikutnya.
+                        </div>
+                      )}
+                    </div>
                   </Field>
                   <fieldset className="mt-5">
                     <legend className="mb-1.5 text-sm font-semibold text-zinc-800">Jam kedatangan</legend>
@@ -1791,18 +1990,39 @@ function BookingContent() {
                       />
                     </Field>
                     <div className="sm:col-span-2">
-                      <Field id="email" label="Email" hint="Tiket booking dikirim ke email ini.">
+                      <Field
+                        id="email"
+                        label="Email / Akun Gmail (Wajib Diisi)"
+                        hint="Bukti tiket resmi dan notifikasi jadwal servis akan otomatis dikirim ke email ini."
+                      >
                         <input
                           id="email"
                           type="email"
                           inputMode="email"
                           name="email"
                           required
+                          placeholder="nama@gmail.com"
                           autoComplete="email"
                           value={formData.email}
                           onChange={handleChange}
-                          className={INPUT_CLASS}
+                          className={`${INPUT_CLASS} ${
+                            showEmailError
+                              ? "border-red-500 focus:border-red-500 focus:ring-red-500/25 bg-red-50/10"
+                              : isEmailValid
+                              ? "border-emerald-500 focus:border-emerald-500 focus:ring-emerald-500/25"
+                              : ""
+                          }`}
                         />
+                        {showEmailError && (
+                          <p className="mt-1.5 text-xs font-semibold text-red-600">
+                            ⚠️ Format email tidak valid. Masukkan alamat email lengkap (contoh: budi@gmail.com).
+                          </p>
+                        )}
+                        {isEmailValid && (
+                          <p className="mt-1 text-xs font-medium text-emerald-600 flex items-center gap-1">
+                            ✓ Format email valid
+                          </p>
+                        )}
                       </Field>
                     </div>
                   </div>
