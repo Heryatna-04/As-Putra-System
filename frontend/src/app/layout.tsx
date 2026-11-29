@@ -85,6 +85,7 @@ import MobileBottomNav from "@/components/MobileBottomNav";
 import { PartInquiryProvider } from "@/context/PartInquiryContext";
 import PartInquiryDrawer from "@/components/katalog/PartInquiryDrawer";
 import FloatingInquiryBar from "@/components/katalog/FloatingInquiryBar";
+import NavigationProgress from "@/components/NavigationProgress";
 
 export default function RootLayout({
   children,
@@ -105,6 +106,7 @@ export default function RootLayout({
         />
       </head>
       <body suppressHydrationWarning className="min-h-full flex flex-col font-sans bg-[#FAFAFA] dark:bg-[#070B10] text-[#0A0A0A] dark:text-zinc-100 pb-16 md:pb-0 transition-colors">
+        <NavigationProgress />
         <AuthProvider>
           <PartInquiryProvider>
             {children}

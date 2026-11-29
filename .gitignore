@@ -40,5 +40,7 @@ scratch/
 # Large local media assets
 frontend/public/images/parts/*
 !frontend/public/images/parts/.gitkeep
+template/
+*.mp4
 
 

@@ -43,6 +43,7 @@ export interface WaTemplate {
 }
 
 export const WA_CUSTOM_TEMPLATES_STORAGE_KEY = "as_putra_wa_custom_templates";
+export const DEFAULT_SURVEY_LINK = "https://forms.gle/DiEsdVdhAPbSCEiq5";
 
 const WORKSHOP_NAME = "AHASS AS Putra Rahmat Kuningan";
 
@@ -85,6 +86,7 @@ export const WA_TEMPLATE_VARIABLES: ReadonlyArray<{
   { token: "{layanan}", label: "Jenis Layanan" },
   { token: "{total}", label: "Estimasi Biaya" },
   { token: "{daftar_part}", label: "Daftar Part" },
+  { token: "{link_survey}", label: "Link Survey" },
 ];
 
 export const BUILT_IN_WA_TEMPLATES: ReadonlyArray<WaTemplate> = [
@@ -110,17 +112,17 @@ export const BUILT_IN_WA_TEMPLATES: ReadonlyArray<WaTemplate> = [
     name: "Pengingat Jadwal (H-1 / Hari H)",
     category: "BUILT_IN",
     body: [
-      "Halo Bapak/Ibu *{nama}*,",
+      "Mengingatkan kembali untuk *{tanggal}*, jadwal *{layanan}* {kendaraan} Kakak:",
       "",
-      `Kami dari *${WORKSHOP_NAME}* mengingatkan jadwal reservasi Anda:`,
-      "- Kode Booking : {tiket}",
-      "- Jadwal       : {tanggal}, Pukul {jam} WIB",
-      "- Kendaraan    : {kendaraan}",
-      "- Keperluan    : {daftar_part}",
+      "⏰ Pukul: {jam} WIB",
+      "📍 Tempat: Dealer Honda AS Putra Cirendang",
       "",
-      "Mohon hadir 10-15 menit sebelum jadwal agar langsung kami proses tanpa menunggu lama. Bila ada perubahan jam, silakan balas pesan ini.",
+      "Diusahakan datang *30 menit sebelumnya* untuk melakukan proses pendaftaran.",
       "",
-      "Terima kasih, Salam Satu Hati.",
+      "Mohon konfirmasinya apakah Kakak bisa hadir sesuai jadwal hari ini?",
+      "Jika ada kendala jam/jadwal, silakan beri tahu kami ya Kak.",
+      "",
+      "Terima kasih🙏",
     ].join("\n"),
   },
   {
@@ -150,6 +152,19 @@ export const BUILT_IN_WA_TEMPLATES: ReadonlyArray<WaTemplate> = [
       "Bagaimana kondisi motor Anda setelah layanan tersebut? Jika ada keluhan atau pertanyaan lanjutan, silakan kabari kami melalui nomor ini.",
       "",
       "Sampai jumpa di perawatan berkala berikutnya. Salam Satu Hati.",
+    ].join("\n"),
+  },
+  {
+    id: "survey_kepuasan",
+    name: "Kuisioner Kepuasan Servis (CSAT)",
+    category: "BUILT_IN",
+    body: [
+      "Terima kasih sudah melakukan service di AHASS kami, Kak *{nama}*.",
+      "",
+      "Untuk membantu kami terus meningkatkan kualitas pelayanan, mohon kesediaannya meluangkan waktu untuk mengisi kuisioner kepuasan pelanggan ini ya, Kak:",
+      "{link_survey}",
+      "",
+      "Terima kasih banyak.🙏",
     ].join("\n"),
   },
   {
@@ -453,6 +468,7 @@ export function renderWaTemplate(
     "{daftar_part}": formatItemsSummary(booking),
     "{tipe_label}": isPart ? "Suku Cadang" : "Servis Motor",
     "{status_label}": getStatusDisplayLabel(booking.status, isPart),
+    "{link_survey}": DEFAULT_SURVEY_LINK,
   };
 
   let output = body;

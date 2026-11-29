@@ -14,10 +14,12 @@ import {
   Mail,
   MessageSquare,
   Wrench,
-  ShoppingBag
+  ShoppingBag,
+  HeartHandshake
 } from "lucide-react";
 import { toast } from "sonner";
 import WhatsAppFollowUpModal from "@/components/admin/WhatsAppFollowUpModal";
+import CustomerSurveyManager from "@/components/admin/CustomerSurveyManager";
 import type { WaFollowUpItem } from "@/lib/whatsapp-followup";
 
 interface BookingCRM {
@@ -46,6 +48,7 @@ export default function CrmBookingsPage() {
   const { token, authFetch } = useAuth();
   const [bookings, setBookings] = useState<BookingCRM[]>([]);
   const [waBooking, setWaBooking] = useState<BookingCRM | null>(null);
+  const [crmTab, setCrmTab] = useState<"bookings" | "survey">("bookings");
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [limit] = useState(15);
@@ -171,7 +174,39 @@ export default function CrmBookingsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header Banner CRM */}
+      {/* Top CRM Navigation Tabs */}
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <button
+          type="button"
+          onClick={() => setCrmTab("bookings")}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            crmTab === "bookings"
+              ? "bg-[#E4002B] text-white shadow-xs"
+              : "bg-white dark:bg-[#111827] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800"
+          }`}
+        >
+          <MessageSquare size={14} />
+          Monitoring Booking Customer
+        </button>
+        <button
+          type="button"
+          onClick={() => setCrmTab("survey")}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            crmTab === "survey"
+              ? "bg-[#E4002B] text-white shadow-xs"
+              : "bg-white dark:bg-[#111827] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800"
+          }`}
+        >
+          <HeartHandshake size={14} />
+          Kuisioner &amp; Survey Kepuasan Servis (CSAT)
+        </button>
+      </div>
+
+      {crmTab === "survey" ? (
+        <CustomerSurveyManager />
+      ) : (
+        <>
+          {/* Header Banner CRM */}
       <div className="relative bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-sm overflow-hidden transition-colors">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -534,6 +569,8 @@ export default function CrmBookingsPage() {
           </div>
         )}
       </div>
+      </>
+      )}
 
       <WhatsAppFollowUpModal
         booking={waBooking}

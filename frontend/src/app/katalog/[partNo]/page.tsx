@@ -24,8 +24,7 @@ import CopyPartNoButton from "@/components/katalog/CopyPartNoButton";
 import AddToInquiryButton from "@/components/katalog/AddToInquiryButton";
 import type { SparePart } from "@/types/spare-part";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
+export const revalidate = 300;
 
 interface DetailPageProps {
   params: Promise<{

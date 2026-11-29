@@ -19,6 +19,7 @@ import {
   ChevronRight,
   Database,
   Search,
+  HeartHandshake,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
@@ -71,6 +72,7 @@ export default function AdminSidebar({
   const navItems = [
     { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
     { label: "Booking Servis", href: "/admin/bookings", icon: CalendarDays },
+    { label: "Survey Kepuasan", href: "/admin/survey", icon: HeartHandshake },
     { label: "Sparepart & Stok", href: "/admin/spare-parts", icon: Wrench },
     { label: "Riwayat Mutasi", href: "/admin/stock-logs", icon: History },
     { label: "Import Excel", href: "/admin/import", icon: FileSpreadsheet },

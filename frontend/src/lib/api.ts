@@ -52,7 +52,7 @@ export function formatPartImage(part: SparePart): SparePart {
 /** Fetch data katalog suku cadang dari Express backend API */
 export async function fetchCatalog(
   params: Record<string, string>,
-  revalidate = 0
+  revalidate = 60
 ): Promise<CatalogResponse> {
   const qs = new URLSearchParams(
     Object.fromEntries(Object.entries(params).filter(([, v]) => v !== ''))
@@ -138,7 +138,7 @@ export async function fetchSparePartDetail(
 ): Promise<SparePartDetailResponse> {
   const res = await fetch(`${API_BASE_URL}/spare-parts/${encodeURIComponent(partNo)}`, {
     signal: AbortSignal.timeout(8000),
-    cache: 'no-store',
+    next: { revalidate: 300 },
   });
 
   if (res.status === 404) {

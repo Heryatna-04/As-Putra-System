@@ -1,6 +1,7 @@
 import xlsx from 'xlsx';
 import { supabase } from '../config/supabase';
 import { EmailService } from './email.service';
+import { WhatsAppService } from './whatsapp.service';
 
 export interface BookingSparePartItem {
   part_no: string;
@@ -303,6 +304,24 @@ export class BookingService {
           metode_layanan: data.metode_layanan || undefined,
         }).catch((err) => console.error('[BookingService] Failed sending confirmation email:', err));
       }
+
+      // Dispatch real-time automated WhatsApp notification directly to Admin
+      WhatsAppService.sendAdminBookingNotification({
+        ticket_no: data.ticket_no,
+        nama_customer: data.nama_customer,
+        no_hp: data.no_hp,
+        plat_kendaraan: data.plat_kendaraan,
+        no_mesin: data.no_mesin,
+        tipe_motor: data.tipe_motor,
+        tanggal_booking: data.tanggal_booking,
+        jam_booking: data.jam_booking,
+        jenis_servis: data.jenis_servis,
+        detail_lainnya: data.detail_lainnya,
+        tipe_booking: data.tipe_booking,
+        items: data.items_json || undefined,
+        total_harga: data.total_harga || undefined,
+        metode_layanan: data.metode_layanan || undefined,
+      }).catch((err) => console.error('[BookingService] Failed sending WhatsApp notification to admin:', err));
 
       return data;
     } catch (bookingErr) {

@@ -10,13 +10,23 @@ export function formatIDR(value: number | null | undefined): string {
 
 /** Build a WhatsApp deep-link URL with pre-filled message */
 export function buildWaUrl(partNo: string, partName: string): string {
-  const waNumber =
-    process.env.NEXT_PUBLIC_WA_NUMBER ?? '6281111116408';
-  const msg = `Halo AS Putra Rahmat, saya ingin menanyakan ketersediaan spare part:\n\n*${partName}*\nPart No: ${partNo}\n\nApakah masih tersedia?`;
+  const waNumber = process.env.NEXT_PUBLIC_WA_NUMBER ?? '6281111116408';
+  const msg = [
+    "Halo Admin Dealer Honda AS Putra Cirendang,",
+    "Saya ingin menanyakan ketersediaan suku cadang resmi Honda berikut:",
+    "",
+    `📦 *Nama Part*: ${partName}`,
+    `🔢 *Part No*: ${partNo}`,
+    "📍 *Tempat*: Dealer Honda AS Putra Cirendang",
+    "",
+    "Apakah stoknya masih tersedia untuk hari ini ya Kak?",
+    "",
+    "Terima kasih🙏",
+  ].join("\n");
   return `https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`;
 }
 
-/** Build WhatsApp URL for booking confirmation */
+/** Build WhatsApp URL for booking confirmation (Customer -> Admin) */
 export function buildBookingWaUrl(data: {
   nama: string;
   noHp: string;
@@ -30,33 +40,45 @@ export function buildBookingWaUrl(data: {
   ticketNo?: string;
 }): string {
   const waNumber = process.env.NEXT_PUBLIC_WA_NUMBER ?? '6281111116408';
-  
+
   const lines: string[] = [
-    "RESERVASI BOOKING SERVIS AHASS AS PUTRA",
-    "====================================",
+    "Halo Admin Dealer Honda AS Putra Cirendang,",
+    "Saya ingin mengonfirmasi jadwal *Booking Servis* yang sudah saya daftarkan via website:",
+    "",
   ];
 
-  if (data.ticketNo) lines.push(`No. Tiket: ${data.ticketNo}`);
-  if (data.nama) lines.push(`Nama Pemilik: ${data.nama}`);
-  if (data.noHp) lines.push(`No. WhatsApp: ${data.noHp}`);
+  if (data.ticketNo) lines.push(`📋 *No. Tiket*: ${data.ticketNo}`);
+  if (data.nama) lines.push(`👤 *Nama*: ${data.nama}`);
+  if (data.noHp) lines.push(`📱 *No. WhatsApp*: ${data.noHp}`);
   if (data.tipeMotor || data.plat) {
-    lines.push(`Kendaraan: ${data.tipeMotor || '-'} (${data.plat ? data.plat.toUpperCase() : '-'})`);
+    const motorStr = data.tipeMotor || "Motor Honda";
+    const platStr = data.plat && data.plat !== "-" ? ` (${data.plat.toUpperCase()})` : "";
+    lines.push(`🛵 *Kendaraan*: ${motorStr}${platStr}`);
   }
-  if (data.noMesin) lines.push(`No. Mesin: ${data.noMesin.toUpperCase()}`);
-  if (data.paketServis) lines.push(`Paket Servis: ${data.paketServis}`);
-  if (data.tanggal || data.jam) {
-    lines.push(`Jadwal: ${data.tanggal || '-'} jam ${data.jam || '-'}`);
+  if (data.noMesin && data.noMesin !== "-") {
+    lines.push(`⚙️ *No. Mesin*: ${data.noMesin.toUpperCase()}`);
   }
-  if (data.catatan) lines.push(`Catatan: ${data.catatan}`);
+  if (data.paketServis) lines.push(`🛠️ *Paket Servis*: ${data.paketServis}`);
+  if (data.tanggal) lines.push(`📅 *Hari/Tanggal*: ${data.tanggal}`);
+  if (data.jam) lines.push(`⏰ *Pukul*: ${data.jam} WIB`);
+  lines.push("📍 *Tempat*: Dealer Honda AS Putra Cirendang");
 
-  lines.push("====================================");
-  lines.push("Halo Admin AHASS AS Putra, mohon konfirmasi jadwal & ketersediaannya. Terima kasih!");
+  if (data.catatan && data.catatan.trim()) {
+    lines.push("");
+    lines.push(`📝 *Keluhan/Catatan*: ${data.catatan.trim()}`);
+  }
+
+  lines.push("");
+  lines.push("Mohon konfirmasinya apakah saya bisa hadir sesuai jadwal di atas ya Kak?");
+  lines.push("Jika ada kendala jam/jadwal, silakan beri tahu saya ya Kak.");
+  lines.push("");
+  lines.push("Terima kasih🙏");
 
   const msg = lines.join("\n");
   return `https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`;
 }
 
-/** Build WhatsApp URL for spare part booking confirmation */
+/** Build WhatsApp URL for spare part booking confirmation (Customer -> Admin) */
 export function buildSparePartBookingWaUrl(data: {
   ticketNo?: string;
   nama: string;
@@ -70,27 +92,40 @@ export function buildSparePartBookingWaUrl(data: {
   catatan?: string;
 }): string {
   const waNumber = process.env.NEXT_PUBLIC_WA_NUMBER ?? '6281111116408';
+  const metodeStr = data.metodeLayanan === 'PASANG' ? 'Sekalian Pasang di Bengkel' : 'Ambil di Toko / Bengkel';
+
   const lines: string[] = [
-    "RESERVASI BOOKING SUKU CADANG (AHASS AS PUTRA)",
-    "====================================",
+    "Halo Admin Dealer Honda AS Putra Cirendang,",
+    "Saya ingin mengonfirmasi pemesanan *Suku Cadang Asli Honda (AHM)* via website:",
+    "",
   ];
 
-  if (data.ticketNo) lines.push(`No. Tiket: ${data.ticketNo}`);
-  lines.push(`Nama Pemesan: ${data.nama}`);
-  lines.push(`No. WhatsApp: ${data.noHp}`);
-  if (data.tipeMotor) lines.push(`Motor: ${data.tipeMotor}`);
-  lines.push(`Metode: ${data.metodeLayanan === 'PASANG' ? 'Sekalian Pasang di Bengkel' : 'Ambil di Toko / Bengkel'}`);
-  if (data.tanggal || data.jam) {
-    lines.push(`Jadwal Ambil: ${data.tanggal || '-'} jam ${data.jam || '-'}`);
-  }
-  lines.push("\nDaftar Suku Cadang:");
+  if (data.ticketNo) lines.push(`📋 *No. Tiket*: ${data.ticketNo}`);
+  lines.push(`👤 *Nama*: ${data.nama}`);
+  lines.push(`📱 *No. WhatsApp*: ${data.noHp}`);
+  if (data.tipeMotor) lines.push(`🛵 *Motor*: ${data.tipeMotor}`);
+  lines.push(`🏪 *Metode*: ${metodeStr}`);
+  if (data.tanggal) lines.push(`📅 *Jadwal*: ${data.tanggal}`);
+  if (data.jam) lines.push(`⏰ *Pukul*: ${data.jam} WIB`);
+  lines.push("📍 *Tempat*: Dealer Honda AS Putra Cirendang");
+
+  lines.push("");
+  lines.push("📦 *Daftar Suku Cadang*:");
   data.items.forEach((it, idx) => {
     lines.push(`${idx + 1}. ${it.part_name} (${it.part_no}) x${it.quantity} - Rp ${(it.het * it.quantity).toLocaleString('id-ID')}`);
   });
-  lines.push(`\n*Total Estimasi: Rp ${data.totalHarga.toLocaleString('id-ID')}*`);
-  if (data.catatan) lines.push(`Catatan: ${data.catatan}`);
-  lines.push("====================================");
-  lines.push("Halo Admin AHASS AS Putra, mohon konfirmasi pesanan suku cadang di atas. Terima kasih!");
+
+  lines.push("");
+  lines.push(`💰 *Total Estimasi: Rp ${data.totalHarga.toLocaleString('id-ID')}*`);
+  if (data.catatan && data.catatan.trim()) {
+    lines.push(`📝 *Catatan*: ${data.catatan.trim()}`);
+  }
+
+  lines.push("");
+  lines.push("Mohon konfirmasinya apakah stok suku cadang ini siap ya Kak?");
+  lines.push("Jika ada kendala stok/jadwal, silakan beri tahu saya ya Kak.");
+  lines.push("");
+  lines.push("Terima kasih🙏");
 
   const msg = lines.join("\n");
   return `https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`;
