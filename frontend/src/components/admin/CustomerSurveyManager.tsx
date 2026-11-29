@@ -87,6 +87,9 @@ export default function CustomerSurveyManager() {
   // Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isPasteModalOpen, setIsPasteModalOpen] = useState(false);
+  const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<string>("DONE");
+  const [syncDate, setSyncDate] = useState<string>("");
   const [isLoadingWebsiteBookings, setIsLoadingWebsiteBookings] = useState(false);
 
   // Form State
@@ -151,7 +154,7 @@ export default function CustomerSurveyManager() {
     }
   }, []);
 
-  // Sync finished bookings (DONE) from website database
+  // Sync finished bookings from website database
   const handleSyncWebsiteBookings = async () => {
     if (!token) {
       toast.error("Silakan login terlebih dahulu untuk sinkronisasi data");
@@ -161,25 +164,48 @@ export default function CustomerSurveyManager() {
     setIsLoadingWebsiteBookings(true);
     try {
       const baseUrl = process.env.NEXT_PUBLIC_API_URL || "https://backend-beta-murex-36.vercel.app/api/v1";
-      const res = await authFetch(`${baseUrl}/crm/bookings?status=DONE&limit=50`, {
+      const params = new URLSearchParams({ limit: "100" });
+      if (syncStatus && syncStatus !== "ALL") {
+        params.append("status", syncStatus);
+      }
+      if (syncDate) {
+        params.append("tanggal_from", syncDate);
+        params.append("tanggal_to", syncDate);
+      }
+
+      const res = await authFetch(`${baseUrl}/crm/bookings?${params.toString()}`, {
         cache: "no-store",
       });
       const data = await res.json();
 
       if (res.ok && data.success && Array.isArray(data.data?.bookings)) {
-        const doneList = data.data.bookings;
-        let addedCount = 0;
+        const bookingsList = data.data.bookings;
+        if (bookingsList.length === 0) {
+          toast.error(
+            `Tidak ada data booking dengan status "${syncStatus}"${syncDate ? ` pada tanggal ${syncDate}` : ""}. Pastikan tiket di menu Booking Servis sudah diubah statusnya.`
+          );
+          return;
+        }
 
+        let addedCount = 0;
         setRecords((prev) => {
           const existingIds = new Set(prev.map((r) => r.id));
           const newEntries: SurveyRecord[] = [];
 
-          for (const b of doneList) {
+          for (const b of bookingsList) {
             const entryId = `web-${b.id}`;
             if (!existingIds.has(entryId)) {
+              let tgl = b.tanggal_booking || new Date().toISOString().slice(0, 10);
+              if (tgl.includes("-")) {
+                const p = tgl.split("-");
+                if (p.length === 3 && p[0].length === 4) {
+                  tgl = `${p[2]}/${p[1]}/${p[0]}`;
+                }
+              }
+
               newEntries.push({
                 id: entryId,
-                tanggal_service: b.tanggal_booking || new Date().toISOString().slice(0, 10),
+                tanggal_service: tgl,
                 no_wa: formatPhoneForWa(b.no_hp || b.no_telepon),
                 nama_konsumen: b.nama_customer || "Pelanggan",
                 sumber: "Website (Selesai)",
@@ -199,9 +225,16 @@ export default function CustomerSurveyManager() {
           return combined;
         });
 
-        toast.success(`Sinkronisasi selesai! ${addedCount} data servis selesai ditambahkan`);
+        if (addedCount === 0) {
+          toast.info(
+            `Semua (${bookingsList.length}) data booking yang ditemukan sudah ada di daftar tabel (tidak diduplikasi).`
+          );
+        } else {
+          toast.success(`Berhasil menarik ${addedCount} data booking dari website!`);
+        }
+        setIsSyncModalOpen(false);
       } else {
-        toast.error("Tidak ada data servis selesai baru dari website");
+        toast.error("Gagal mengambil data dari server");
       }
     } catch (err) {
       console.error(err);
@@ -440,13 +473,12 @@ export default function CustomerSurveyManager() {
               <ClipboardPaste size={14} className="text-blue-600" /> Paste dari Excel
             </button>
             <button
-              onClick={handleSyncWebsiteBookings}
-              disabled={isLoadingWebsiteBookings}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition disabled:opacity-50 cursor-pointer"
-              title="Tarik pelanggan servis selesai (DONE) dari database booking website"
+              onClick={() => setIsSyncModalOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer"
+              title="Tarik data pelanggan dari database booking website"
             >
-              <RefreshCw size={13} className={isLoadingWebsiteBookings ? "animate-spin text-red-600" : "text-emerald-600"} />
-              {isLoadingWebsiteBookings ? "Menarik data..." : "Tarik Data Selesai (Web)"}
+              <RefreshCw size={13} className="text-emerald-600" />
+              Tarik Data Website
             </button>
             <button
               onClick={handleExportCsv}
@@ -837,6 +869,83 @@ export default function CustomerSurveyManager() {
                   className="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-xs"
                 >
                   Proses &amp; Masukkan ke Tabel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Tarik Data Website */}
+      {isSyncModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-md w-full p-6 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <RefreshCw size={16} className="text-emerald-600" />
+                Tarik Data Booking Website
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsSyncModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-lg cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-4 mt-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Filter Status Booking
+                </label>
+                <select
+                  value={syncStatus}
+                  onChange={(e) => setSyncStatus(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-medium"
+                >
+                  <option value="DONE">Selesai (DONE) — Rekomendasi CSAT</option>
+                  <option value="CONFIRMED">Dikonfirmasi (CONFIRMED)</option>
+                  <option value="IN_PROGRESS">Sedang Dikerjakan (IN_PROGRESS)</option>
+                  <option value="PENDING">Menunggu (PENDING)</option>
+                  <option value="ALL">Semua Status Booking</option>
+                </select>
+                <span className="text-[11px] text-slate-400 mt-1 block">
+                  *Pilih DONE untuk menarik pelanggan yang motornya sudah beres diservis.
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Filter Tanggal Servis (Opsional)
+                </label>
+                <input
+                  type="date"
+                  value={syncDate}
+                  onChange={(e) => setSyncDate(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                />
+                <span className="text-[11px] text-slate-400 mt-1 block">
+                  Kosongkan untuk menarik data terbaru tanpa batasan tanggal.
+                </span>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsSyncModalOpen(false)}
+                  className="px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSyncWebsiteBookings}
+                  disabled={isLoadingWebsiteBookings}
+                  className="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw size={13} className={isLoadingWebsiteBookings ? "animate-spin" : ""} />
+                  {isLoadingWebsiteBookings ? "Menarik..." : "Tarik Data Sekarang"}
                 </button>
               </div>
             </div>
