@@ -352,21 +352,35 @@ export default function CustomerSurveyManager() {
     setIsPasteModalOpen(false);
   };
 
-  // Action: Open WhatsApp Deep Link and mark as TERKIRIM
-  const handleSendWa = (record: SurveyRecord) => {
-    const message = buildSurveyMessage(record.nama_konsumen, record.link_survey);
-    const waUrl = `https://wa.me/${record.no_wa}?text=${encodeURIComponent(message)}`;
-
-    // Update status to TERKIRIM
+  // Action: Mark as TERKIRIM
+  const handleMarkSent = (recordId: string) => {
     const updated = records.map((r) =>
-      r.id === record.id
-        ? { ...r, status_kirim: "TERKIRIM" as const, waktu_kirim: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) }
+      r.id === recordId
+        ? {
+            ...r,
+            status_kirim: "TERKIRIM" as const,
+            waktu_kirim: new Date().toLocaleTimeString("id-ID", {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+          }
         : r
     );
     persistRecords(updated);
+  };
 
-    // Open WhatsApp in new tab
-    window.open(waUrl, "_blank", "noopener,noreferrer");
+  // Action: Open WhatsApp Deep Link and mark as TERKIRIM (fallback)
+  const handleSendWa = (record: SurveyRecord) => {
+    const cleanPhone = formatPhoneForWa(record.no_wa);
+    if (!cleanPhone) {
+      toast.error(`Nomor WhatsApp untuk ${record.nama_konsumen} tidak valid atau kosong`);
+      return;
+    }
+    const message = buildSurveyMessage(record.nama_konsumen, record.link_survey);
+    const waUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(message)}`;
+
+    handleMarkSent(record.id);
+    window.open(waUrl, "_blank");
   };
 
   // Copy Message to Clipboard
@@ -598,6 +612,10 @@ export default function CustomerSurveyManager() {
                 filteredRecords.map((record, index) => {
                   const messageText = buildSurveyMessage(record.nama_konsumen, record.link_survey);
                   const isSent = record.status_kirim === "TERKIRIM";
+                  const cleanPhone = formatPhoneForWa(record.no_wa);
+                  const waUrl = cleanPhone
+                    ? `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(messageText)}`
+                    : "";
 
                   return (
                     <tr
@@ -675,17 +693,36 @@ export default function CustomerSurveyManager() {
 
                       {/* Link WhatsApp Button */}
                       <td className="py-3.5 px-4 text-center">
-                        <button
-                          onClick={() => handleSendWa(record)}
-                          className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer ${
-                            isSent
-                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
-                              : "bg-emerald-600 hover:bg-emerald-700 text-white"
-                          }`}
-                        >
-                          <MessageSquare size={13} />
-                          {isSent ? "Kirim Ulang" : "Kirim WhatsApp"}
-                        </button>
+                        {cleanPhone ? (
+                          <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => {
+                              handleMarkSent(record.id);
+                              toast.success(`Membuka WhatsApp untuk ${record.nama_konsumen}...`);
+                            }}
+                            className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer ${
+                              isSent
+                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100"
+                                : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                            }`}
+                          >
+                            <MessageSquare size={13} />
+                            {isSent ? "Kirim Ulang" : "Kirim WhatsApp"}
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              toast.error(`Nomor WhatsApp untuk ${record.nama_konsumen} tidak valid atau kosong`)
+                            }
+                            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed border border-slate-200 dark:border-slate-700"
+                          >
+                            <MessageSquare size={13} />
+                            No WA Kosong
+                          </button>
+                        )}
                         {isSent && (
                           <span className="block text-[10px] text-emerald-600 dark:text-emerald-400 font-bold mt-1">
                             ✓ Terkirim {record.waktu_kirim ? `(${record.waktu_kirim})` : ""}

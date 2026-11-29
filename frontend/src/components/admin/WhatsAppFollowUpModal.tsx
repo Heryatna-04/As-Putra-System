@@ -471,6 +471,10 @@ function WhatsAppComposerInner({
                 href={waUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => {
+                  toast.success(`Membuka WhatsApp untuk ${booking.nama_customer || "pelanggan"}...`);
+                  onClose();
+                }}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
