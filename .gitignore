@@ -37,10 +37,13 @@ Thumbs.db
 .codegraph/
 scratch/
 
-# Large local media assets
+# Large local media assets & internal files
 frontend/public/images/parts/*
 !frontend/public/images/parts/.gitkeep
 template/
 *.mp4
+*.xlsx
+!frontend/public/template_persediaan_ahass.xlsx
+docs/laporan-kp/
 
 

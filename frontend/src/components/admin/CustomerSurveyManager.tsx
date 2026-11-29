@@ -35,8 +35,8 @@ const INITIAL_SAMPLE_RECORDS: SurveyRecord[] = [
   {
     id: "sample-1",
     tanggal_service: "09/11/2026",
-    no_wa: "6231322602000",
-    nama_konsumen: "ATIQ BAWA ZIR",
+    no_wa: "6281234567801",
+    nama_konsumen: "PELANGGAN CONTOH A",
     sumber: "Daya Auto",
     link_survey: DEFAULT_SURVEY_LINK,
     status_kirim: "BELUM",
@@ -44,8 +44,8 @@ const INITIAL_SAMPLE_RECORDS: SurveyRecord[] = [
   {
     id: "sample-2",
     tanggal_service: "09/11/2026",
-    no_wa: "6289662564737",
-    nama_konsumen: "SYARIF CEHA",
+    no_wa: "6281234567802",
+    nama_konsumen: "PELANGGAN CONTOH B",
     sumber: "Walk-in",
     link_survey: DEFAULT_SURVEY_LINK,
     status_kirim: "BELUM",
@@ -53,8 +53,8 @@ const INITIAL_SAMPLE_RECORDS: SurveyRecord[] = [
   {
     id: "sample-3",
     tanggal_service: "09/11/2026",
-    no_wa: "6285210812008",
-    nama_konsumen: "UUN KURNAESIH",
+    no_wa: "6281234567803",
+    nama_konsumen: "PELANGGAN CONTOH C",
     sumber: "Daya Auto",
     link_survey: DEFAULT_SURVEY_LINK,
     status_kirim: "BELUM",
@@ -710,7 +710,7 @@ export default function CustomerSurveyManager() {
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: ATIQ BAWA ZIR"
+                  placeholder="Contoh: BUDI SANTOSO"
                   value={formNama}
                   onChange={(e) => setFormNama(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white uppercase"
@@ -724,13 +724,13 @@ export default function CustomerSurveyManager() {
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: 089662564737 atau 6289662564737"
+                  placeholder="Contoh: 081234567890 atau 6281234567890"
                   value={formNoWa}
                   onChange={(e) => setFormNoWa(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
                 />
                 <span className="text-[10px] text-slate-400 mt-1 block">
-                  Otomatis dikonversi ke format 62 (contoh: 0896... menjadi 62896...)
+                  Otomatis dikonversi ke format 62 (contoh: 0812... menjadi 62812...)
                 </span>
               </div>
 
@@ -809,7 +809,7 @@ export default function CustomerSurveyManager() {
 
               <textarea
                 rows={6}
-                placeholder={`1\t09/11/2026\t6231322602000\tATIQ BAWA ZIR\n2\t09/11/2026\t6289662564737\tSYARIF CEHA\n3\t09/11/2026\t6285210812008\tUUN KURNAESIH`}
+                placeholder={`1\t09/11/2026\t6281234567801\tPELANGGAN CONTOH A\n2\t09/11/2026\t6281234567802\tPELANGGAN CONTOH B\n3\t09/11/2026\t6281234567803\tPELANGGAN CONTOH C`}
                 value={pasteContent}
                 onChange={(e) => setPasteContent(e.target.value)}
                 className="w-full p-3 text-xs font-mono rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white leading-relaxed focus:outline-hidden focus:ring-2 focus:ring-blue-500/20"
