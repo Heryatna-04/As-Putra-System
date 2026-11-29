@@ -51,11 +51,16 @@ function WhatsAppComposerInner({
   const [customTemplates, setCustomTemplates] = useState<WaTemplate[]>(() =>
     loadCustomWaTemplates()
   );
+  const initialTpl =
+    booking.status === "DONE"
+      ? BUILT_IN_WA_TEMPLATES.find((t) => t.id === "survey_kepuasan") ?? BUILT_IN_WA_TEMPLATES[0]
+      : BUILT_IN_WA_TEMPLATES[0];
+
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
-    BUILT_IN_WA_TEMPLATES[0].id
+    initialTpl.id
   );
   const [message, setMessage] = useState<string>(() =>
-    resolveTemplateMessage(BUILT_IN_WA_TEMPLATES[0], booking)
+    resolveTemplateMessage(initialTpl, booking)
   );
   const [isCreating, setIsCreating] = useState(false);
   const [newTemplateName, setNewTemplateName] = useState("");

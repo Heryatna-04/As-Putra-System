@@ -43,7 +43,7 @@ export interface WaTemplate {
 }
 
 export const WA_CUSTOM_TEMPLATES_STORAGE_KEY = "as_putra_wa_custom_templates";
-export const DEFAULT_SURVEY_LINK = "https://forms.gle/DiEsdVdhAPbSCEiq5";
+export const DEFAULT_SURVEY_LINK = "https://docs.google.com/forms/d/e/1FAIpQLSdQMg3w_SMxsMTaGphLymLQl961pJu-1VHLybi2_vkRB6rRYg/viewform?usp=sharing&ouid=114380538116751505038";
 
 const WORKSHOP_NAME = "AHASS AS Putra Rahmat Kuningan";
 
@@ -342,8 +342,15 @@ export function buildDefaultStatusMessage(booking: WaFollowUpBooking): string {
     );
   } else if (booking.status === "DONE") {
     lines.push(
-      `Silakan menuju area kasir/penyerahan ${WORKSHOP_NAME} dengan menunjukkan kode booking *${booking.ticket_no}*. Terima kasih, Salam Satu Hati.`
+      `Silakan menuju area kasir/penyerahan ${WORKSHOP_NAME} dengan menunjukkan kode booking *${booking.ticket_no}*.`
     );
+    lines.push("");
+    lines.push(
+      "Untuk membantu kami terus meningkatkan kualitas pelayanan, mohon kesediaannya meluangkan waktu sejenak mengisi kuisioner kepuasan pelanggan ini ya, Kak:"
+    );
+    lines.push(DEFAULT_SURVEY_LINK);
+    lines.push("");
+    lines.push("Terima kasih banyak, Salam Satu Hati.🙏");
   } else {
     lines.push(
       "Jika Bapak/Ibu ingin menjadwalkan ulang waktu servis atau pemesanan part, silakan balas pesan ini. Terima kasih."

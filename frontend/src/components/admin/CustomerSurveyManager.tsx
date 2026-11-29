@@ -104,9 +104,17 @@ export default function CustomerSurveyManager() {
   useEffect(() => {
     try {
       const savedUrl = localStorage.getItem("as_putra_csat_survey_url");
-      if (savedUrl) {
+      if (savedUrl && !savedUrl.includes("forms.gle/DiEsdVdhAPbSCEiq5")) {
         setDefaultSurveyUrl(savedUrl);
         setFormLink(savedUrl);
+      } else {
+        setDefaultSurveyUrl(DEFAULT_SURVEY_LINK);
+        setFormLink(DEFAULT_SURVEY_LINK);
+        try {
+          localStorage.setItem("as_putra_csat_survey_url", DEFAULT_SURVEY_LINK);
+        } catch {
+          // ignore
+        }
       }
       const savedData = localStorage.getItem(STORAGE_KEY);
       if (savedData) {
