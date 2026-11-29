@@ -632,7 +632,7 @@ function AdminBookingsContent() {
                             ) : (
                               <div className="text-xs text-slate-400 dark:text-slate-500 italic mt-0.5">Email tidak tercatat</div>
                             )}
-                            <div className="flex items-center gap-2 mt-1.5">
+                            <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                               <span className="text-xs text-slate-600 dark:text-slate-300 font-mono font-semibold">{item.no_hp}</span>
                               <button
                                 type="button"
@@ -643,6 +643,14 @@ function AdminBookingsContent() {
                                 <MessageSquare size={11} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                                 <span>Chat WA</span>
                               </button>
+                              {item.catatan_admin && (item.catatan_admin.includes("WA Terkirim") || item.catatan_admin.includes("Survey CSAT")) && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700"
+                                  title={item.catatan_admin}
+                                >
+                                  ✓ Terkirim
+                                </span>
+                              )}
                             </div>
                           </td>
 
@@ -1023,6 +1031,11 @@ function AdminBookingsContent() {
       <WhatsAppFollowUpModal
         booking={waBooking}
         onClose={() => setWaBooking(null)}
+        onSent={(bookingId, note) => {
+          setBookings((prev) =>
+            prev.map((b) => (b.id === bookingId ? { ...b, catatan_admin: note } : b))
+          );
+        }}
         sourceLabel="Antrean Booking"
       />
 

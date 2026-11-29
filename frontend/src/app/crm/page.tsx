@@ -122,6 +122,14 @@ export default function CrmBookingsPage() {
     fetchCrmBookings();
   }, [fetchCrmBookings]);
 
+  // Polling sinkronisasi real-time setiap 30 detik antar user (Frontdesk & Kepala Bengkel)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      fetchCrmBookings();
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [fetchCrmBookings]);
+
   const handleExportExcelCrm = async () => {
     if (!token) return;
     setIsExporting(true);
@@ -532,6 +540,14 @@ export default function CrmBookingsPage() {
                           <MessageSquare size={13} />
                           <span>Chat WA</span>
                         </button>
+                        {item.catatan_admin && (item.catatan_admin.includes("WA Terkirim") || item.catatan_admin.includes("Survey CSAT")) && (
+                          <span
+                            className="block text-[10px] text-emerald-600 dark:text-emerald-400 font-bold mt-1"
+                            title={item.catatan_admin}
+                          >
+                            ✓ Terkirim
+                          </span>
+                        )}
                       </td>
                     </tr>
                   );
@@ -575,6 +591,11 @@ export default function CrmBookingsPage() {
       <WhatsAppFollowUpModal
         booking={waBooking}
         onClose={() => setWaBooking(null)}
+        onSent={(bookingId, note) => {
+          setBookings((prev) =>
+            prev.map((b) => (b.id === bookingId ? { ...b, catatan_admin: note } : b))
+          );
+        }}
         sourceLabel="Portal CRM"
       />
     </div>

@@ -3,11 +3,9 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Lock, Mail, AlertCircle, Loader2, ArrowRight, ArrowLeft, Moon, Sun } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/hooks/useTheme";
-import { API_BASE_URL } from "@/lib/api";
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState("");
@@ -18,7 +16,6 @@ export default function AdminLoginPage() {
 
   const { login } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

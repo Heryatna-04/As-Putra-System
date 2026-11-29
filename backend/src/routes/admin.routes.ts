@@ -87,6 +87,6 @@ router.get('/bookings', rbac(['ADMIN', 'KEPALA_BENGKEL']), BookingController.get
 router.post('/bookings', rbac(['ADMIN', 'KEPALA_BENGKEL']), validateCreateAdminBooking, BookingController.createAdmin);
 
 // PATCH /api/v1/admin/bookings/:id/status
-router.patch('/bookings/:id/status', rbac(['ADMIN', 'KEPALA_BENGKEL']), validateUpdateBookingStatus, BookingController.updateStatus);
+router.patch('/bookings/:id/status', rbac(['ADMIN', 'KEPALA_BENGKEL', 'CRM']), validateUpdateBookingStatus, BookingController.updateStatus);
 
 export default router;

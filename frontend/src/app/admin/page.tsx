@@ -213,6 +213,14 @@ export default function AdminDashboardPage() {
     fetchDashboardData();
   }, [fetchDashboardData]);
 
+  // Polling sinkronisasi dashboard otomatis setiap 30 detik
+  useEffect(() => {
+    const timer = setInterval(() => {
+      fetchDashboardData();
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [fetchDashboardData]);
+
   const daily7 = useMemo(
     () => buildDailyBookingSeries(allBookings, 7, today),
     [allBookings, today]
@@ -477,6 +485,11 @@ export default function AdminDashboardPage() {
       <WhatsAppFollowUpModal
         booking={waBooking}
         onClose={() => setWaBooking(null)}
+        onSent={(bookingId, note) => {
+          setAllBookings((prev) =>
+            prev.map((b) => (b.id === bookingId ? { ...b, catatan_admin: note } : b))
+          );
+        }}
         sourceLabel="Dashboard Admin"
       />
 

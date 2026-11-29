@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  AlertCircle,
   BookmarkPlus,
   Check,
   Copy,
@@ -15,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "@/context/AuthContext";
 import {
   BUILT_IN_WA_TEMPLATES,
   WA_TEMPLATE_VARIABLES,
@@ -32,6 +34,8 @@ export interface WhatsAppFollowUpModalProps {
   booking: WaFollowUpBooking | null;
   /** Callback fired when closing the modal via button, backdrop, or Escape key. */
   onClose: () => void;
+  /** Optional callback fired when WhatsApp is logged and sent */
+  onSent?: (bookingId: string, updatedNote: string) => void;
   /** Optional portal badge context shown in modal header (e.g. "Admin" or "CRM"). */
   sourceLabel?: string;
 }
@@ -42,12 +46,17 @@ const DEFAULT_CUSTOM_DRAFT =
 function WhatsAppComposerInner({
   booking,
   onClose,
+  onSent,
   sourceLabel,
 }: {
   booking: WaFollowUpBooking;
   onClose: () => void;
+  onSent?: (bookingId: string, updatedNote: string) => void;
   sourceLabel?: string;
 }) {
+  const { user, token, authFetch } = useAuth();
+  const [currentCatatan, setCurrentCatatan] = useState(booking.catatan_admin || "");
+
   const [customTemplates, setCustomTemplates] = useState<WaTemplate[]>(() =>
     loadCustomWaTemplates()
   );
@@ -87,6 +96,45 @@ function WhatsAppComposerInner({
   ];
   const isManualMode = selectedTemplateId === "manual_blank";
   const canSendWa = Boolean(waUrl) && message.trim().length > 0;
+
+  const isAlreadySent = Boolean(
+    currentCatatan &&
+      (currentCatatan.includes("WA Terkirim") || currentCatatan.includes("Survey CSAT"))
+  );
+
+  const handleLogWaSent = async () => {
+    if (!booking.id || !token) return;
+    const baseUrl = process.env.NEXT_PUBLIC_API_URL || "https://backend-beta-murex-36.vercel.app/api/v1";
+    const nowStr = new Date().toLocaleString("id-ID", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const selectedTemplate = allTemplates.find((t) => t.id === selectedTemplateId);
+    const templateTitle = selectedTemplate?.name || (isManualMode ? "Pesan Manual" : "Follow-Up WA");
+    const roleLabel = user?.role ? `[${user.role}]` : "Petugas";
+    const logEntry = `[WA Terkirim: ${nowStr} WIB oleh ${roleLabel} (${templateTitle})]`;
+    const nextNote = currentCatatan ? `${currentCatatan}\n${logEntry}` : logEntry;
+    setCurrentCatatan(nextNote);
+
+    try {
+      await authFetch(`${baseUrl}/admin/bookings/${booking.id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status: booking.status,
+          catatan_admin: nextNote,
+        }),
+      });
+      if (onSent) {
+        onSent(booking.id, nextNote);
+      }
+    } catch (err) {
+      console.error("Gagal mencatat log WA ke backend:", err);
+    }
+  };
 
   const handleSelectTemplate = (template: WaTemplate) => {
     setSelectedTemplateId(template.id);
@@ -246,6 +294,24 @@ function WhatsAppComposerInner({
               <span>{formattedPhone ? `+${formattedPhone}` : "No. HP belum valid"}</span>
             </div>
           </div>
+
+          {/* Warning banner if already sent */}
+          {isAlreadySent && (
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="font-bold text-amber-900 dark:text-amber-200">
+                  Perhatian: WhatsApp sudah pernah dikirim untuk tiket ini!
+                </p>
+                <p className="text-amber-800 dark:text-amber-300 mt-1 font-mono text-[11px] whitespace-pre-line leading-relaxed">
+                  {currentCatatan}
+                </p>
+                <p className="text-amber-700 dark:text-amber-400 mt-1 font-semibold text-[10px]">
+                  *Pastikan Anda berkoordinasi sebelum mengirim ulang agar pelanggan tidak menerima pesan duplikat.
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Template Picker */}
           <div className="space-y-2.5">
@@ -472,13 +538,18 @@ function WhatsAppComposerInner({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => {
+                  handleLogWaSent();
                   toast.success(`Membuka WhatsApp untuk ${booking.nama_customer || "pelanggan"}...`);
                   onClose();
                 }}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition"
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold shadow-sm transition ${
+                  isAlreadySent
+                    ? "bg-amber-600 hover:bg-amber-700"
+                    : "bg-emerald-600 hover:bg-emerald-700"
+                }`}
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                Kirim via WhatsApp
+                {isAlreadySent ? "Kirim Ulang via WhatsApp" : "Kirim via WhatsApp"}
               </a>
             ) : (
               <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-bold cursor-not-allowed">
@@ -500,6 +571,7 @@ function WhatsAppComposerInner({
 export default function WhatsAppFollowUpModal({
   booking,
   onClose,
+  onSent,
   sourceLabel,
 }: WhatsAppFollowUpModalProps) {
   if (!booking) return null;
@@ -509,6 +581,7 @@ export default function WhatsAppFollowUpModal({
       key={`${booking.id}-${booking.status}`}
       booking={booking}
       onClose={onClose}
+      onSent={onSent}
       sourceLabel={sourceLabel}
     />
   );

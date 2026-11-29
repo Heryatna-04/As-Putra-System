@@ -33,6 +33,7 @@ export interface WaFollowUpBooking {
   items_json?: WaFollowUpItem[] | null;
   total_harga?: number;
   metode_layanan?: "AMBIL" | "PASANG";
+  catatan_admin?: string | null;
 }
 
 export interface WaTemplate {

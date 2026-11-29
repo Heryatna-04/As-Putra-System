@@ -464,6 +464,7 @@ function BookingContent() {
         })
         .catch(() => {});
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [partNoParam]);
 
   // State: Booking Suku Cadang

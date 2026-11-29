@@ -27,6 +27,16 @@ export interface SurveyRecord {
   link_survey: string;
   status_kirim: "BELUM" | "TERKIRIM";
   waktu_kirim?: string;
+  catatan_admin?: string;
+}
+
+interface CrmSyncBooking {
+  id: string;
+  nama_customer?: string;
+  no_hp?: string;
+  no_telepon?: string;
+  tanggal_booking?: string;
+  catatan_admin?: string | null;
 }
 
 const STORAGE_KEY = "as_putra_csat_survey_records";
@@ -76,7 +86,7 @@ export function buildSurveyMessage(nama: string, surveyUrl: string): string {
 }
 
 export default function CustomerSurveyManager() {
-  const { token, authFetch } = useAuth();
+  const { user, token, authFetch } = useAuth();
 
   const [records, setRecords] = useState<SurveyRecord[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -154,47 +164,49 @@ export default function CustomerSurveyManager() {
     }
   }, []);
 
-  // Sync finished bookings from website database
-  const handleSyncWebsiteBookings = async () => {
-    if (!token) {
-      toast.error("Silakan login terlebih dahulu untuk sinkronisasi data");
-      return;
-    }
-
-    setIsLoadingWebsiteBookings(true);
-    try {
-      const baseUrl = process.env.NEXT_PUBLIC_API_URL || "https://backend-beta-murex-36.vercel.app/api/v1";
-      const params = new URLSearchParams({ limit: "100" });
-      if (syncStatus && syncStatus !== "ALL") {
-        params.append("status", syncStatus);
-      }
-      if (syncDate) {
-        params.append("tanggal_from", syncDate);
-        params.append("tanggal_to", syncDate);
+  // Sync finished bookings from website database with cross-user persistence
+  const handleSyncWebsiteBookings = useCallback(
+    async (silent: boolean = false) => {
+      if (!token) {
+        if (!silent) toast.error("Silakan login terlebih dahulu untuk sinkronisasi data");
+        return;
       }
 
-      const res = await authFetch(`${baseUrl}/crm/bookings?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const data = await res.json();
-
-      if (res.ok && data.success && Array.isArray(data.data?.bookings)) {
-        const bookingsList = data.data.bookings;
-        if (bookingsList.length === 0) {
-          toast.error(
-            `Tidak ada data booking dengan status "${syncStatus}"${syncDate ? ` pada tanggal ${syncDate}` : ""}. Pastikan tiket di menu Booking Servis sudah diubah statusnya.`
-          );
-          return;
+      if (!silent) setIsLoadingWebsiteBookings(true);
+      try {
+        const baseUrl = process.env.NEXT_PUBLIC_API_URL || "https://backend-beta-murex-36.vercel.app/api/v1";
+        const params = new URLSearchParams({ limit: "100" });
+        if (syncStatus && syncStatus !== "ALL") {
+          params.append("status", syncStatus);
+        }
+        if (syncDate) {
+          params.append("tanggal_from", syncDate);
+          params.append("tanggal_to", syncDate);
         }
 
-        let addedCount = 0;
-        setRecords((prev) => {
-          const existingIds = new Set(prev.map((r) => r.id));
-          const newEntries: SurveyRecord[] = [];
+        const res = await authFetch(`${baseUrl}/crm/bookings?${params.toString()}`, {
+          cache: "no-store",
+        });
+        const data = await res.json();
 
-          for (const b of bookingsList) {
-            const entryId = `web-${b.id}`;
-            if (!existingIds.has(entryId)) {
+        if (res.ok && data.success && Array.isArray(data.data?.bookings)) {
+          const bookingsList: CrmSyncBooking[] = data.data.bookings;
+          if (bookingsList.length === 0) {
+            if (!silent) {
+              toast.error(
+                `Tidak ada data booking dengan status "${syncStatus}"${syncDate ? ` pada tanggal ${syncDate}` : ""}. Pastikan tiket di menu Booking Servis sudah diubah statusnya.`
+              );
+            }
+            return;
+          }
+
+          let addedCount = 0;
+          setRecords((prev) => {
+            const existingIds = new Set(prev.map((r) => r.id));
+            const newEntries: SurveyRecord[] = [];
+
+            for (const b of bookingsList) {
+              const entryId = `web-${b.id}`;
               let tgl = b.tanggal_booking || new Date().toISOString().slice(0, 10);
               if (tgl.includes("-")) {
                 const p = tgl.split("-");
@@ -203,46 +215,100 @@ export default function CustomerSurveyManager() {
                 }
               }
 
-              newEntries.push({
-                id: entryId,
-                tanggal_service: tgl,
-                no_wa: formatPhoneForWa(b.no_hp || b.no_telepon),
-                nama_konsumen: b.nama_customer || "Pelanggan",
-                sumber: "Website (Selesai)",
-                link_survey: formLink || defaultSurveyUrl || DEFAULT_SURVEY_LINK,
-                status_kirim: "BELUM",
-              });
-              addedCount++;
+              // Check if already sent in database catatan_admin!
+              const note = b.catatan_admin || "";
+              const isSentDb = Boolean(note.includes("WA Terkirim") || note.includes("Survey CSAT"));
+              let waktuKirimDb: string | undefined = undefined;
+              if (isSentDb) {
+                const m = note.match(/WA Terkirim:\s*([^\]]+)/i) || note.match(/Survey CSAT[^:]*:\s*([^\]]+)/i);
+                waktuKirimDb = m ? m[1].trim() : "Terkirim di Database";
+              }
+
+              if (!existingIds.has(entryId)) {
+                newEntries.push({
+                  id: entryId,
+                  tanggal_service: tgl,
+                  no_wa: formatPhoneForWa(b.no_hp || b.no_telepon),
+                  nama_konsumen: b.nama_customer || "Pelanggan",
+                  sumber: "Website (Selesai)",
+                  link_survey: formLink || defaultSurveyUrl || DEFAULT_SURVEY_LINK,
+                  status_kirim: isSentDb ? "TERKIRIM" : "BELUM",
+                  waktu_kirim: waktuKirimDb,
+                  catatan_admin: note,
+                });
+                addedCount++;
+              }
             }
-          }
 
-          const combined = [...newEntries, ...prev];
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(combined));
-          } catch {
-            // ignore
-          }
-          return combined;
-        });
+            // Sync updated status for existing records if database shows newly sent by other user
+            const updatedPrev = prev.map((item) => {
+              if (item.id.startsWith("web-")) {
+                const rawId = item.id.replace("web-", "");
+                const matchBooking = bookingsList.find((b) => b.id === rawId);
+                if (matchBooking) {
+                  const note = matchBooking.catatan_admin || "";
+                  const isSentDb = Boolean(note.includes("WA Terkirim") || note.includes("Survey CSAT"));
+                  if (isSentDb && item.status_kirim !== "TERKIRIM") {
+                    const m = note.match(/WA Terkirim:\s*([^\]]+)/i) || note.match(/Survey CSAT[^:]*:\s*([^\]]+)/i);
+                    return {
+                      ...item,
+                      status_kirim: "TERKIRIM" as const,
+                      waktu_kirim: m ? m[1].trim() : "Terkirim di Database",
+                      catatan_admin: note,
+                    };
+                  }
+                  if (note && note !== item.catatan_admin) {
+                    return {
+                      ...item,
+                      catatan_admin: note,
+                    };
+                  }
+                }
+              }
+              return item;
+            });
 
-        if (addedCount === 0) {
-          toast.info(
-            `Semua (${bookingsList.length}) data booking yang ditemukan sudah ada di daftar tabel (tidak diduplikasi).`
-          );
+            const combined = [...newEntries, ...updatedPrev];
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(combined));
+            } catch {
+              // ignore
+            }
+            return combined;
+          });
+
+          if (!silent) {
+            if (addedCount === 0) {
+              toast.info(
+                `Semua (${bookingsList.length}) data booking yang ditemukan sudah ada di daftar tabel (tidak diduplikasi).`
+              );
+            } else {
+              toast.success(`Berhasil menarik ${addedCount} data booking dari website!`);
+            }
+            setIsSyncModalOpen(false);
+          }
         } else {
-          toast.success(`Berhasil menarik ${addedCount} data booking dari website!`);
+          if (!silent) toast.error("Gagal mengambil data dari server");
         }
-        setIsSyncModalOpen(false);
-      } else {
-        toast.error("Gagal mengambil data dari server");
+      } catch (err) {
+        console.error(err);
+        if (!silent) toast.error("Gagal sinkronisasi data dari server");
+      } finally {
+        if (!silent) setIsLoadingWebsiteBookings(false);
       }
-    } catch (err) {
-      console.error(err);
-      toast.error("Gagal sinkronisasi data dari server");
-    } finally {
-      setIsLoadingWebsiteBookings(false);
-    }
-  };
+    },
+    [token, authFetch, syncStatus, syncDate, formLink, defaultSurveyUrl]
+  );
+
+  // Auto-sync on mount & poll every 30s to keep survey statuses synchronized across all users/devices
+  useEffect(() => {
+    if (!token) return;
+    handleSyncWebsiteBookings(true);
+    const interval = setInterval(() => {
+      handleSyncWebsiteBookings(true);
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [token, handleSyncWebsiteBookings]);
 
   // Add Single Record
   const handleAddSingleRecord = (e: React.FormEvent) => {
@@ -352,35 +418,51 @@ export default function CustomerSurveyManager() {
     setIsPasteModalOpen(false);
   };
 
-  // Action: Mark as TERKIRIM
-  const handleMarkSent = (recordId: string) => {
+  // Action: Mark as TERKIRIM and persist to database for cross-user synchronization
+  const handleMarkSent = async (recordId: string) => {
+    const nowStr = new Date().toLocaleString("id-ID", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    const currentRec = records.find((r) => r.id === recordId);
+    const existingNote = currentRec?.catatan_admin || "";
+    const roleLabel = user?.role ? `[${user.role}]` : "Petugas";
+    const logEntry = `[WA Terkirim: ${nowStr} WIB oleh ${roleLabel} (Survey CSAT)]`;
+    const nextNote = existingNote ? `${existingNote}\n${logEntry}` : logEntry;
+
     const updated = records.map((r) =>
       r.id === recordId
         ? {
             ...r,
             status_kirim: "TERKIRIM" as const,
-            waktu_kirim: new Date().toLocaleTimeString("id-ID", {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
+            waktu_kirim: nowStr,
+            catatan_admin: nextNote,
           }
         : r
     );
     persistRecords(updated);
-  };
 
-  // Action: Open WhatsApp Deep Link and mark as TERKIRIM (fallback)
-  const handleSendWa = (record: SurveyRecord) => {
-    const cleanPhone = formatPhoneForWa(record.no_wa);
-    if (!cleanPhone) {
-      toast.error(`Nomor WhatsApp untuk ${record.nama_konsumen} tidak valid atau kosong`);
-      return;
+    // If website booking, persist to Supabase database so Kepala Bengkel & CRM instantly see it on their devices!
+    if (recordId.startsWith("web-") && token) {
+      const bookingId = recordId.replace("web-", "");
+      const baseUrl = process.env.NEXT_PUBLIC_API_URL || "https://backend-beta-murex-36.vercel.app/api/v1";
+      try {
+        await authFetch(`${baseUrl}/crm/bookings/${bookingId}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            status: "DONE",
+            catatan_admin: nextNote,
+          }),
+        });
+      } catch (err) {
+        console.error("Gagal mencatat log survei ke database:", err);
+      }
     }
-    const message = buildSurveyMessage(record.nama_konsumen, record.link_survey);
-    const waUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(message)}`;
-
-    handleMarkSent(record.id);
-    window.open(waUrl, "_blank");
   };
 
   // Copy Message to Clipboard
@@ -977,7 +1059,7 @@ export default function CustomerSurveyManager() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleSyncWebsiteBookings}
+                  onClick={() => handleSyncWebsiteBookings(false)}
                   disabled={isLoadingWebsiteBookings}
                   className="px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
