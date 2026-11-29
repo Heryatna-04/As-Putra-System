@@ -559,7 +559,7 @@ export default function CustomerSurveyManager() {
               onClick={() => setIsAddModalOpen(true)}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition shadow-sm cursor-pointer"
             >
-              <Plus size={14} /> + Input Servis Mandiri
+              <Plus size={14} />Input Servis Mandiri
             </button>
             <button
               onClick={() => setIsPasteModalOpen(true)}
